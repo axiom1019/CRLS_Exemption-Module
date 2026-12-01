@@ -3,6 +3,8 @@
  *
  * Rules:
  *  - Encoders edit a record and replace its scans only while it is a draft.
+ *  - Release needs both signed scans and the COMBINED PDF (the two joined, transmittal first), which
+ *    the staff app builds in the browser. Uploading a new scan drops the old COMBINED PDF.
  *  - Release needs both signed scans. After release, only an administrator can correct details or
  *    replace a scan, and must give a reason; it is written to the audit log.
  *  - Only an administrator revokes. A revoked record stays visible to the public as revoked.
@@ -10,7 +12,7 @@
  */
 import type { CertificateDto, CertificateSummary } from '@shared/api';
 import { codeFromHex, verifyUrl } from '@shared/codes';
-import { CERT_TYPE_LABELS, DOC_LABELS, MAX_PDF_BYTES, type CertStatus, type CertType, type DocKind } from '@shared/constants';
+import { CERT_TYPE_LABELS, DOC_LABELS, SCAN_KINDS, MAX_COMBINED_BYTES, MAX_PDF_BYTES, type CertStatus, type CertType, type DocKind } from '@shared/constants';
 import type { CertificateForm } from '@shared/schemas';
 import type { Deps } from '../platform/types';
 import { audit, listAudit } from './audit';
@@ -193,7 +195,8 @@ export function upload(deps: Deps, caller: Caller, input: { certId: string; kind
   const base64 = input.base64.replace(/\s/g, '');
   if (!looksLikePdf(base64)) throw new AppError('VALIDATION', 'Upload the scan as a PDF file.');
   const sizeBytes = Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
-  if (sizeBytes > MAX_PDF_BYTES) throw new AppError('VALIDATION', `The file is too large (${(sizeBytes / 1048576).toFixed(1)} MB). Scan at 200 to 300 dpi to keep it under ${MAX_PDF_BYTES / 1048576} MB.`);
+  const limit = input.kind === 'COMBINED' ? MAX_COMBINED_BYTES : MAX_PDF_BYTES;
+  if (sizeBytes > limit) throw new AppError('VALIDATION', `The file is too large (${(sizeBytes / 1048576).toFixed(1)} MB). Scan at 200 to 300 dpi to keep it under ${limit / 1048576} MB.`);
 
   // Check permissions before the slow Drive write, then check again inside the lock.
   const first = load(deps, input.certId);
@@ -203,15 +206,17 @@ export function upload(deps: Deps, caller: Caller, input: { certId: string; kind
   const storedName = `${first.certType} ${first.certNumber.replace(/[^\w.-]/g, '_')} - ${DOC_LABELS[input.kind]} - ${first.code}.pdf`;
   const fileId = deps.files.save(storedName, base64, 'application/pdf');
 
-  let replaced: string | null = null;
+  let replaced: string[] = [];
   try {
     deps.lock.run(() => {
       const c = load(deps, input.certId);
       assertCanChange(caller, c, input.reason, 'replace a scan');
       const old = c.documents.find((d) => d.kind === input.kind);
-      replaced = old?.fileId ?? null;
+      // A new scan makes the joined PDF out of date, so it goes too; the app joins them again.
+      const stale = input.kind === 'COMBINED' ? [] : c.documents.filter((d) => d.kind === 'COMBINED');
+      replaced = [old, ...stale].filter((d) => !!d).map((d) => d.fileId);
       c.documents = [
-        ...c.documents.filter((d) => d.kind !== input.kind),
+        ...c.documents.filter((d) => d.kind !== input.kind && !stale.includes(d)),
         { kind: input.kind, fileName: safeName, sizeBytes, sha256, uploadedAt: nowIso(deps), uploadedBy: caller.email, fileId },
       ];
       c.updatedAt = nowIso(deps);
@@ -231,11 +236,13 @@ export function upload(deps: Deps, caller: Caller, input: { certId: string; kind
   }
   // A replaced draft scan was never public, so it is removed. A replaced released scan is kept
   // in the restricted folder (the audit log points to its fingerprint).
-  if (replaced && first.status === 'DRAFT') {
-    try {
-      deps.files.trash(replaced);
-    } catch {
-      /* already gone */
+  if (first.status === 'DRAFT') {
+    for (const id of replaced) {
+      try {
+        deps.files.trash(id);
+      } catch {
+        /* already gone */
+      }
     }
   }
   return toDto(deps, load(deps, input.certId));
@@ -256,8 +263,9 @@ export function release(deps: Deps, caller: Caller, certId: string): Certificate
   deps.lock.run(() => {
     const c = load(deps, certId);
     if (c.status !== 'DRAFT') throw new AppError('CONFLICT', 'This record was already released.');
-    const missing = (['CERTIFICATE', 'TRANSMITTAL'] as const).filter((k) => !c.documents.some((d) => d.kind === k));
+    const missing = SCAN_KINDS.filter((k) => !c.documents.some((d) => d.kind === k));
     if (missing.length) throw new AppError('VALIDATION', `Upload the ${missing.map((k) => DOC_LABELS[k].toLowerCase()).join(' and the ')} first.`);
+    if (!c.documents.some((d) => d.kind === 'COMBINED')) throw new AppError('VALIDATION', 'The two scans have not been joined into one PDF yet. Click Release again.');
     c.status = 'VALID';
     c.releasedAt = nowIso(deps);
     c.releasedBy = caller.email;

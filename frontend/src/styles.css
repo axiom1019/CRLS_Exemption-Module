@@ -245,3 +245,4 @@ label.btn.disabled { opacity: 0.55; cursor: not-allowed; }
   .qr-row { flex-direction: column; align-items: flex-start; }
 }
 .tx-preview { width: 100%; height: 640px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.doc-list li.combined { background: #f6f9ff; }

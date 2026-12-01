@@ -35,12 +35,22 @@ export const CERT_STATUSES = ['DRAFT', 'VALID', 'REVOKED'] as const;
 export type CertStatus = (typeof CERT_STATUSES)[number];
 export const STATUS_LABELS: Record<CertStatus, string> = { DRAFT: 'Draft, not released', VALID: 'Valid', REVOKED: 'Revoked' };
 
-export const DOC_KINDS = ['CERTIFICATE', 'TRANSMITTAL'] as const;
+/** The two signed scans staff upload, in the order they are joined: transmittal first. */
+export const SCAN_KINDS = ['TRANSMITTAL', 'CERTIFICATE'] as const;
+export type ScanKind = (typeof SCAN_KINDS)[number];
+/** COMBINED is the one PDF a QR scan shows: the two scans joined, made by the staff app at release. */
+export const DOC_KINDS = [...SCAN_KINDS, 'COMBINED'] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
-export const DOC_LABELS: Record<DocKind, string> = { CERTIFICATE: 'Signed certificate', TRANSMITTAL: 'Signed transmittal' };
+export const DOC_LABELS: Record<DocKind, string> = {
+  TRANSMITTAL: 'Signed transmittal',
+  CERTIFICATE: 'Signed certificate',
+  COMBINED: 'Signed transmittal and certificate',
+};
 
 /** Uploads travel through google.script.run as base64; keep each scan modest. */
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+/** The joined PDF holds both scans. */
+export const MAX_COMBINED_BYTES = 2 * MAX_PDF_BYTES + 1024 * 1024;
 
 /** Default domain treated as govmail (DHSUD Google Workspace). */
 export const GOVMAIL_DOMAIN = 'dhsud.gov.ph';

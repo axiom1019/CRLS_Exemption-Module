@@ -11,8 +11,8 @@ Proposal: *QR Certificate Verification: Project Proposal* (Claude Doc shared wit
 1. **Encode.** HREDRD (Housing and Real Estate Development Regulation Division) staff sign in and record the certificate: type, number, date issued, transmittal number, date and addressee, project, location, owner or developer, lots covered. It is saved as a draft.
 2. **Print the transmittal.** The record gets a random 16-character verification code (`XXXX-XXXX-XXXX-XXXX`). **Print transmittal with QR** prints the transmittal letter on the DHSUD letterhead with the QR code and code in a verification box at the bottom (the letter text can be adjusted before printing; signatory and office address are in Settings). For a transmittal made outside the app, **Download label (PNG)** gives a QR label to insert (about 6 cm wide).
 3. **Sign and scan.** The documents are signed as usual, then the signed certificate and signed transmittal are scanned to PDF (200 to 300 dpi, up to 10 MB each) and uploaded. Each file's SHA-256 fingerprint is kept with the record.
-4. **Release.** With both scans in, staff click **Release**. A scan now shows the certificate as **Genuine and valid**. Before release it shows **Not yet released**.
-5. **Verify.** Anyone scans the QR (or types the code on the verify page). No sign-in. The page shows the status, the details, and (if the setting is on) lets them view and download the signed scans. Someone who was sent a PDF can check it against the original on their own device: any change to the file makes it not match.
+4. **Release.** With both scans in, the app joins them into one PDF, transmittal first, in the browser (pdf-lib), and keeps its fingerprint too. Staff click **Release**. A scan now shows the certificate as **Genuine and valid**. Before release it shows **Not yet released**.
+5. **Verify.** Anyone scans the QR (or types the code on the verify page). No sign-in. The page shows the status in one bar, then (if the setting is on) the pages of the joined signed transmittal and certificate drawn right on the page (pdf.js, so it works on phones that will not show a PDF inside a page), with Open and Download, then the details. Someone who was sent a PDF can check it against the original on their own device: any change to the file makes it not match.
 
 The administrator can **revoke** a released certificate with a reason (shown on the public page in red), **correct** a released record's details or **replace** a scan with a reason, and manage people and settings. Encoders can edit and delete only drafts. Every action goes to an append-only log.
 
@@ -54,7 +54,7 @@ scripts/                   build, assemble and deploy with clasp
 ```
 npm install
 npm run dev     # staff:  http://localhost:5175/?as=encoder   (also owner, outside, stranger)
-                # public: http://localhost:5175/verify.html?c=sample-valid   (also sample-revoked, sample-draft)
+                # public: http://localhost:5175/verify.html?code=sample-valid   (also sample-revoked, sample-draft)
 npm test        # workflow, permissions, public output, codes, hashing
 npm run typecheck
 ```
@@ -78,10 +78,11 @@ First time, for each environment (staging first):
 5. Point the QR address at the verify app. In the landing page repo's `vercel.json`, add (with the verify deployment ID):
    ```json
    "redirects": [
-     { "source": "/v/:code", "destination": "https://script.google.com/macros/s/<VERIFY_DEPLOYMENT_ID>/exec?c=:code", "permanent": false },
+     { "source": "/v/:code", "destination": "https://script.google.com/macros/s/<VERIFY_DEPLOYMENT_ID>/exec?code=:code", "permanent": false },
      { "source": "/v", "destination": "https://script.google.com/macros/s/<VERIFY_DEPLOYMENT_ID>/exec", "permanent": false }
    ]
    ```
+   Use `?code=`, not `?c=`: Apps Script keeps `c` for itself and answers "Page not found".
    For staging, use a separate path (for example `/v-test/`) and set Settings → QR address to match, so test QR codes never point at production.
 6. Open the staff URL as the owner, set the office contact (Settings and log), and register the licensing staff (People).
 
