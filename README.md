@@ -54,7 +54,7 @@ scripts/                   build, assemble and deploy with clasp
 ```
 npm install
 npm run dev     # staff:  http://localhost:5175/?as=encoder   (also owner, outside, stranger)
-                # public: http://localhost:5175/verify.html?c=sample-valid   (also sample-revoked, sample-draft)
+                # public: http://localhost:5175/verify.html?code=sample-valid   (also sample-revoked, sample-draft)
 npm test        # workflow, permissions, public output, codes, hashing
 npm run typecheck
 ```
@@ -78,10 +78,11 @@ First time, for each environment (staging first):
 5. Point the QR address at the verify app. In the landing page repo's `vercel.json`, add (with the verify deployment ID):
    ```json
    "redirects": [
-     { "source": "/v/:code", "destination": "https://script.google.com/macros/s/<VERIFY_DEPLOYMENT_ID>/exec?c=:code", "permanent": false },
+     { "source": "/v/:code", "destination": "https://script.google.com/macros/s/<VERIFY_DEPLOYMENT_ID>/exec?code=:code", "permanent": false },
      { "source": "/v", "destination": "https://script.google.com/macros/s/<VERIFY_DEPLOYMENT_ID>/exec", "permanent": false }
    ]
    ```
+   Use `?code=`, not `?c=`: Apps Script keeps `c` for itself and answers "Page not found".
    For staging, use a separate path (for example `/v-test/`) and set Settings → QR address to match, so test QR codes never point at production.
 6. Open the staff URL as the owner, set the office contact (Settings and log), and register the licensing staff (People).
 

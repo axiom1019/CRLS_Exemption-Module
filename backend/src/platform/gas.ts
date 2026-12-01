@@ -245,6 +245,9 @@ class SheetsDb implements Db {
     return this.table(name).deleteWhere(shouldDelete as (row: Record<string, string>) => boolean);
   }
   findOne<T extends TableName>(name: T, column: ColumnOf<T>, value: string): RowOf<T> | undefined {
+    // Through the batch read first: the verify project has only the read-only Sheets scope, which
+    // the Sheets API accepts but SpreadsheetApp does not.
+    this.prefetch(name);
     return this.table(name).findOne(column, value) as RowOf<T> | undefined;
   }
   clearCache(): void {

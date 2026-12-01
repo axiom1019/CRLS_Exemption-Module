@@ -1,7 +1,7 @@
 /**
  * LOCAL DEVELOPMENT ONLY (left out of production builds).
  * Runs the real backend endpoints in the browser on an in-memory database with sample records.
- * Staff page: ?as=owner|encoder|outside|stranger. Verify page: ?c=sample-valid|sample-revoked|sample-draft
+ * Staff page: ?as=owner|encoder|outside|stranger. Verify page: ?code=sample-valid|sample-revoked|sample-draft
  * (or any real code shown in the staff page's console). Data resets on reload.
  */
 import type { ApiResult } from '@shared/api';

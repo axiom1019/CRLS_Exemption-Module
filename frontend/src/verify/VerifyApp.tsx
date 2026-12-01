@@ -30,9 +30,10 @@ export function VerifyApp() {
   useEffect(() => {
     void verifyApi('verify_info').then(setInfo, (e: unknown) => setErr(errorText(e)));
     void pageParameters().then((p) => {
-      const c = p.c ?? p.code ?? '';
+      // ?code= (Apps Script reserves ?c= for itself); ?c= still works in local development.
+      const c = p.code ?? p.c ?? '';
       if (c) {
-        setTyped(c.startsWith('sample-') ? c : formatCode(c));
+        setTyped(c.startsWith('sample-') ? c : formatCode(normalizeCode(c) || c));
         void lookup(c);
       }
     });
