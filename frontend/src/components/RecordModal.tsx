@@ -11,6 +11,7 @@ import { TransmittalModal } from './TransmittalModal';
 import { joinPdfs } from '../pdf/join';
 import { formatBytes, openBase64Pdf, readFileBase64 } from './files';
 import { downloadDataUrl, qrLabelPng, qrPng, qrSvg } from './qr';
+import { Ban, Copy, Download, Eye, FileStack, Pencil, Printer, QrCode, Send, Trash2, Upload } from 'lucide-react';
 import { Field, Loading, Modal, StatusPill, useToast } from './ui';
 
 const toForm = (c: CertificateDto): CertificateForm => ({
@@ -41,7 +42,7 @@ async function ensureCombined(c: CertificateDto, reason?: string): Promise<Certi
   try {
     base64 = await joinPdfs(parts);
   } catch {
-    throw new Error('The scans could not be joined into one PDF. Scan them again as plain PDFs (not password-protected) and upload them again.');
+    throw new Error("The scans couldn't be joined into one PDF. Scan them again as plain PDFs (no password) and upload them again.");
   }
   return api('api_uploadDocument', {
     certId: c.certId,
@@ -218,6 +219,7 @@ export function RecordModal(props: { certId: string | null; onClose: () => void;
               {canEdit && (
                 <div className="actions" style={{ marginTop: 12 }}>
                   <button className="btn" onClick={() => setEditing(true)}>
+                    <Pencil size={15} aria-hidden />
                     {draft ? 'Edit details' : 'Correct details'}
                   </button>
                 </div>
@@ -228,7 +230,7 @@ export function RecordModal(props: { certId: string | null; onClose: () => void;
 
         <div>
           <QrPanel cert={cert} />
-          <div className="section-title" style={{ marginTop: 20 }}>
+          <div className="section-title" style={{ marginTop: 24 }}>
             Signed scans
           </div>
           {needsReason && admin && (
@@ -258,11 +260,13 @@ export function RecordModal(props: { certId: string | null; onClose: () => void;
                           })
                         }
                       >
+                        <Eye size={15} aria-hidden />
                         View
                       </button>
                     )}
                     {(draft || admin) && (
-                      <label className={`btn small-btn${canUpload && !busy ? '' : ' disabled'}`}>
+                      <label className={`btn small-btn${d ? '' : ' primary'}${canUpload && !busy ? '' : ' disabled'}`}>
+                        <Upload size={15} aria-hidden />
                         {busy === `up-${k}` ? 'Uploading…' : d ? 'Replace' : 'Upload PDF'}
                         <input
                           type="file"
@@ -274,7 +278,7 @@ export function RecordModal(props: { certId: string | null; onClose: () => void;
                             e.target.value = '';
                             if (!file) return;
                             if (file.size > MAX_PDF_BYTES) {
-                              setErr(`The file is ${formatBytes(file.size)}. Scan at 200 to 300 dpi to keep it under ${formatBytes(MAX_PDF_BYTES)}.`);
+                              setErr(`That file is ${formatBytes(file.size)}. Scan at 200 to 300 dpi to keep it under ${formatBytes(MAX_PDF_BYTES)}.`);
                               return;
                             }
                             void run(
@@ -307,7 +311,7 @@ export function RecordModal(props: { certId: string | null; onClose: () => void;
         </div>
       </div>
 
-      <div className="section-title" style={{ marginTop: 22 }}>
+      <div className="section-title" style={{ marginTop: 28 }}>
         History
       </div>
       <ul className="history">
@@ -346,9 +350,12 @@ function CombinedRow(props: { cert: CertificateDto; busy: string; run: (label: s
   return (
     <li className="combined">
       <div>
-        <b>One PDF shown when the QR is scanned</b>
+        <b className="title-line">
+          <FileStack size={16} aria-hidden />
+          What the public sees when they scan the QR
+        </b>
         <div className="meta">
-          {d ? `Transmittal, then certificate · ${formatBytes(d.sizeBytes)}` : both ? 'Not joined yet' : 'The app joins the two scans here, transmittal first, once both are uploaded'}
+          {d ? `One PDF: transmittal, then certificate · ${formatBytes(d.sizeBytes)}` : both ? 'Not joined yet' : 'Once both scans are in, the app joins them into one PDF, transmittal first.'}
         </div>
       </div>
       <div className="actions">
@@ -363,6 +370,7 @@ function CombinedRow(props: { cert: CertificateDto; busy: string; run: (label: s
               })
             }
           >
+            <Eye size={15} aria-hidden />
             View
           </button>
         ) : (
@@ -382,7 +390,7 @@ function StatusBanner({ cert }: { cert: CertificateDto }) {
   if (cert.status === 'VALID') {
     return (
       <div className="notice ok">
-        <StatusPill status="VALID" /> Released {manilaDateTime(Date.parse(cert.releasedAt))} by {cert.releasedBy}. A scan of its QR shows it as valid.
+        <StatusPill status="VALID" /> Released {manilaDateTime(Date.parse(cert.releasedAt))} by {cert.releasedBy}. Scanning its QR shows it as valid.
       </div>
     );
   }
@@ -398,9 +406,9 @@ function StatusBanner({ cert }: { cert: CertificateDto }) {
     <div className="notice">
       <StatusPill status="DRAFT" />{' '}
       {missing.length
-        ? `Next: print the transmittal with its QR, have both signed, then upload the ${missing.map((k) => DOC_LABELS[k].toLowerCase()).join(' and ')}.`
+        ? `Next: print the transmittal with its QR, get both documents signed, then upload the ${missing.map((k) => DOC_LABELS[k].toLowerCase()).join(' and ')}.`
         : 'Both scans are in. Check them, then release the record.'}{' '}
-      Until it is released, a scan of the QR says "not yet released".
+      Until you release it, scanning the QR shows "not yet released".
     </div>
   );
 }
@@ -413,29 +421,30 @@ function QrPanel({ cert }: { cert: CertificateDto }) {
   const host = settings.verifyBaseUrl.replace(/^https:\/\//, '').replace(/\/$/, '');
   const base = `${cert.certType}-${cert.certNumber.replace(/[^\w.-]/g, '_')}`;
   return (
-    <div className="qr-panel">
+    <div className="panel qr-panel">
       <div className="section-title">QR code for the transmittal</div>
       <div className="qr-row">
         <svg viewBox={`0 0 ${svg.size} ${svg.size}`} className="qr" role="img" aria-label={`QR code for ${cert.verifyUrl}`} shapeRendering="crispEdges">
           <rect width={svg.size} height={svg.size} fill="#fff" />
           <path d={svg.path} fill="#000" />
         </svg>
-        <div>
-          <div className="muted small">Verification code</div>
+        <div className="qr-meta">
+          <div className="lbl">Verification code</div>
           <div className="code-big">{formatCode(cert.code)}</div>
-          <div className="muted small" style={{ wordBreak: 'break-all' }}>
-            {cert.verifyUrl}
-          </div>
+          <div className="qr-url">{cert.verifyUrl}</div>
         </div>
       </div>
       <div className="actions" style={{ marginTop: 10 }}>
         <button className="btn primary small-btn" onClick={() => setPrinting(true)}>
+          <Printer size={15} aria-hidden />
           Print transmittal with QR
         </button>
         <button className="btn small-btn" onClick={() => void qrLabelPng(cert.verifyUrl, cert.code, host, `${cert.certType} No. ${cert.certNumber}`).then((u) => downloadDataUrl(u, `${base}-QR-label.png`))}>
-          Download label (PNG)
+          <Download size={15} aria-hidden />
+          Label (PNG)
         </button>
         <button className="btn small-btn" onClick={() => downloadDataUrl(qrPng(cert.verifyUrl), `${base}-QR.png`)}>
+          <QrCode size={15} aria-hidden />
           QR only (PNG)
         </button>
         <button
@@ -447,11 +456,12 @@ function QrPanel({ cert }: { cert: CertificateDto }) {
             )
           }
         >
+          <Copy size={15} aria-hidden />
           Copy link
         </button>
       </div>
-      <p className="muted small" style={{ marginTop: 8 }}>
-        Print the transmittal here, or, for a transmittal made in Word, insert the label (Insert → Pictures) at about 6 cm wide.
+      <p className="muted small" style={{ marginTop: 10 }}>
+        Print the transmittal here. If the transmittal was typed in Word, insert the label there instead (Insert → Pictures), about 6 cm wide.
       </p>
       {printing && <TransmittalModal cert={cert} onClose={() => setPrinting(false)} />}
     </div>
@@ -468,9 +478,10 @@ function Actions(props: { cert: CertificateDto; admin: boolean; busy: string; ru
     return (
       <div className="action-box">
         <button className="btn primary block" disabled={!ready || !!busy} onClick={() => void run('release', async () => (await ensureCombined(cert), api('api_release', { certId: cert.certId })), 'Released. A scan now shows the certificate as valid.')}>
-          {busy === 'release' ? 'Releasing…' : 'Release: show as valid when scanned'}
+          <Send size={16} aria-hidden />
+          {busy === 'release' ? 'Releasing…' : 'Release'}
         </button>
-        {!ready && <div className="hint">Upload both signed scans to release.</div>}
+        <div className="hint">{ready ? 'After release, scanning the QR shows the certificate as valid.' : 'Upload both signed scans first.'}</div>
         <div style={{ marginTop: 10 }}>
           {confirmDelete ? (
             <div className="actions">
@@ -490,7 +501,8 @@ function Actions(props: { cert: CertificateDto; admin: boolean; busy: string; ru
               </button>
             </div>
           ) : (
-            <button className="btn danger small-btn" onClick={() => setConfirmDelete(true)}>
+            <button className="btn danger outline small-btn" onClick={() => setConfirmDelete(true)}>
+              <Trash2 size={15} aria-hidden />
               Delete draft
             </button>
           )}
@@ -503,7 +515,7 @@ function Actions(props: { cert: CertificateDto; admin: boolean; busy: string; ru
       <div className="action-box">
         {revoking ? (
           <>
-            <Field label="Reason for revoking" hint="Shown on the public page, e.g. Superseded by LS-R10-2026-0150.">
+            <Field label="Reason for revoking" hint="The public page shows this, for example: Superseded by LS-R10-2026-0150.">
               <textarea value={why} onChange={(e) => setWhy(e.target.value)} />
             </Field>
             <div className="actions">
@@ -516,7 +528,8 @@ function Actions(props: { cert: CertificateDto; admin: boolean; busy: string; ru
             </div>
           </>
         ) : (
-          <button className="btn danger small-btn" onClick={() => setRevoking(true)}>
+          <button className="btn danger outline small-btn" onClick={() => setRevoking(true)}>
+            <Ban size={15} aria-hidden />
             Revoke or cancel…
           </button>
         )}

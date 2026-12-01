@@ -4,6 +4,7 @@ import { formatCode } from '@shared/codes';
 import { CERT_TYPES, CERT_TYPE_LABELS, CERT_STATUSES, STATUS_LABELS, type CertStatus, type CertType } from '@shared/constants';
 import { formatLongDate } from '@shared/dates';
 import { api } from '../api/client';
+import { Plus } from 'lucide-react';
 import { RecordModal } from '../components/RecordModal';
 import { Loading, StatusPill, useLoad } from '../components/ui';
 
@@ -27,9 +28,10 @@ export function CertificatesPage() {
       <div className="page-head">
         <div>
           <h1>Certificates</h1>
-          <p>Each record gives a QR code for the transmittal. Upload the signed scans, then release it so a scan shows it as valid.</p>
+          <p>Each record gets a QR code for its transmittal. Upload the signed scans, then release the record so the QR shows it as valid.</p>
         </div>
         <button className="btn primary" onClick={() => setOpen('new')}>
+          <Plus size={16} aria-hidden />
           New record
         </button>
       </div>
@@ -56,15 +58,16 @@ export function CertificatesPage() {
         {!list.data ? (
           <Loading error={list.error} />
         ) : list.data.length === 0 ? (
-          <div className="empty">{query || certType || status ? 'No records match.' : 'No certificates recorded yet. Click New record to start.'}</div>
+          <div className="empty">{query || certType || status ? 'No records match these filters.' : 'No certificates recorded yet. Click New record to add the first one.'}</div>
         ) : (
           <ul className="list">
             {list.data.map((c) => (
               <li key={c.certId}>
                 <button className="row-btn" onClick={() => setOpen(c.certId)}>
                   <div>
-                    <div className="title">
-                      <span className={`type-tag ${c.certType}`}>{c.certType}</span> {c.certNumber}
+                    <div className="title title-line">
+                      <span className={`type-tag ${c.certType}`}>{c.certType}</span>
+                      {c.certNumber}
                     </div>
                     <div className="meta">
                       {c.projectName} · {c.developerName}
@@ -77,7 +80,7 @@ export function CertificatesPage() {
                     <StatusPill status={c.status} />
                     {c.status === 'DRAFT' && (
                       <div className="meta">
-                        {c.hasCertificate && c.hasTransmittal ? 'Ready to release' : `Scans: ${Number(c.hasCertificate) + Number(c.hasTransmittal)} of 2`}
+                        {c.hasCertificate && c.hasTransmittal ? 'Ready to release' : `${Number(c.hasCertificate) + Number(c.hasTransmittal)} of 2 scans in`}
                       </div>
                     )}
                   </div>

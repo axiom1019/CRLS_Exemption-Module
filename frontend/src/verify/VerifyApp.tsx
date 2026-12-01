@@ -4,6 +4,7 @@ import { formatCode, normalizeCode } from '@shared/codes';
 import { STATUS_LABELS, type DocKind } from '@shared/constants';
 import { formatLongDate, manilaDate } from '@shared/dates';
 import { errorText, pageParameters, verifyApi } from '../api/client';
+import { CircleAlert, Clock3, Download, ExternalLink, FileSearch, ShieldCheck, ShieldX } from 'lucide-react';
 import seal from '../assets/seal.png';
 import { formatBytes, openBase64Pdf, sha256OfFile } from '../components/files';
 import { base64Bytes, renderPdf } from '../pdf/render';
@@ -52,15 +53,19 @@ export function VerifyApp() {
           </div>
         </div>
       </header>
-      <div className="vp-band" />
+      <div className="vp-band" aria-hidden="true" />
       <main className="vp-wrap vp-main">
         {result ? (
           <ResultView result={result} info={info} onAnother={() => (setResult(null), setTyped(''))} />
         ) : (
           <section className="card card-pad vp-form">
             <h1>Check a certificate</h1>
-            <p className="muted">Scan the QR code on the transmittal with your phone camera, or type the 16-character verification code printed beside it.</p>
-            {err && <div className="form-err">{err}</div>}
+            <p className="lead">Scan the QR code on the transmittal with your phone camera, or type the 16-character code printed beside it.</p>
+            {err && (
+              <div className="form-err" role="alert">
+                {err}
+              </div>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -76,7 +81,7 @@ export function VerifyApp() {
                 <input type="text" className="code-field" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX" autoCapitalize="characters" autoComplete="off" spellCheck={false} />
               </label>
               <button className="btn primary block" disabled={busy || !typed.trim()}>
-                {busy ? 'Checking…' : 'Check'}
+                {busy ? 'Checking…' : 'Check this code'}
               </button>
             </form>
           </section>
@@ -92,16 +97,14 @@ function ResultView({ result: r, info, onAnother }: { result: VerifyResult; info
     return (
       <section className="card vp-result">
         <div className="vp-status bad">
-          <span className="vp-icon" aria-hidden="true">
-            ✕
-          </span>
+          <ShieldX className="vp-icon" size={36} strokeWidth={1.75} aria-hidden />
           <div>
             <div className="vp-k">No record found</div>
-            <h1>This code is not in the DHSUD Region 10 records</h1>
+            <h1>This code isn't in the DHSUD Region 10 records</h1>
           </div>
         </div>
         <div className="card-pad">
-          <p>Check that the code was typed correctly. If it was scanned from a QR code and still shows this, the document may not be genuine. Contact the office before relying on it.</p>
+          <p>Check that you typed the code correctly. If you scanned it from a QR code and still see this, the document may not be genuine. Contact the office before you rely on it.</p>
           <Contact info={info} />
           <button className="btn" style={{ marginTop: 14 }} onClick={onAnother}>
             Check another code
@@ -114,16 +117,14 @@ function ResultView({ result: r, info, onAnother }: { result: VerifyResult; info
     return (
       <section className="card vp-result">
         <div className="vp-status wait">
-          <span className="vp-icon" aria-hidden="true">
-            …
-          </span>
+          <Clock3 className="vp-icon" size={36} strokeWidth={1.75} aria-hidden />
           <div>
             <div className="vp-k">Not yet released</div>
             <h1>This certificate is still being processed</h1>
           </div>
         </div>
         <div className="card-pad">
-          <p>The office has recorded this code, but the signed certificate has not been released yet. Do not rely on a paper copy until this page shows it as valid.</p>
+          <p>The office has recorded this code but hasn't released the signed certificate yet. Don't rely on a paper copy until this page says it is valid.</p>
           <Contact info={info} />
         </div>
       </section>
@@ -133,9 +134,7 @@ function ResultView({ result: r, info, onAnother }: { result: VerifyResult; info
   return (
     <section className="card vp-result">
       <div className={`vp-status ${valid ? 'ok' : 'bad'}`}>
-        <span className="vp-icon" aria-hidden="true">
-          {valid ? '✓' : '!'}
-        </span>
+        {valid ? <ShieldCheck className="vp-icon" size={36} strokeWidth={1.75} aria-hidden /> : <ShieldX className="vp-icon" size={36} strokeWidth={1.75} aria-hidden />}
         <div>
           <div className="vp-k">{valid ? 'Genuine and valid' : STATUS_LABELS.REVOKED}</div>
           <h1>
@@ -145,12 +144,16 @@ function ResultView({ result: r, info, onAnother }: { result: VerifyResult; info
       </div>
       {!valid && (
         <div className="vp-revoked">
-          <b>This certificate was revoked{r.revokedAt ? ` on ${formatLongDate(manilaDate(Date.parse(r.revokedAt)))}` : ''}.</b> {r.revokeReason}
+          <CircleAlert size={18} aria-hidden />
+          <span>
+            <b>This certificate was revoked{r.revokedAt ? ` on ${formatLongDate(manilaDate(Date.parse(r.revokedAt)))}` : ''}.</b> {r.revokeReason}
+          </span>
         </div>
       )}
       {r.documentsShown && r.documents?.some((d) => d.kind === 'COMBINED') && <SignedPdf r={r} />}
       <div className="card-pad">
-        <p className="muted small">Issued by {info?.officeName ?? 'DHSUD Region 10'}. Compare these details with the paper you hold. They must match exactly.</p>
+        <h2 className="vp-h2">Certificate details</h2>
+        <p className="muted small">Issued by {info?.officeName ?? 'DHSUD Region 10'}. These details must match the paper you hold, word for word.</p>
         <dl className="kv vp-kv">
           <dt>Certificate</dt>
           <dd>{r.certTypeLabel}</dd>
@@ -215,11 +218,10 @@ function Documents({ r }: { r: VerifyResult }) {
   };
   return (
     <div className="vp-docs">
-      <h2>The issued certificate and its transmittal</h2>
       {err && <div className="form-err">{err}</div>}
-      {r.documentsShown && docs.some((d) => d.kind === 'COMBINED') ? (
-        <p className="muted small">The signed transmittal and certificate are shown above, as one PDF.</p>
-      ) : r.documentsShown ? (
+      {r.documentsShown && docs.some((d) => d.kind === 'COMBINED') ? null : r.documentsShown ? (
+        <>
+        <h2 className="vp-h2">Signed documents</h2>
         <ul className="doc-list">
           {docs.map((d) => (
             <li key={d.kind}>
@@ -238,12 +240,16 @@ function Documents({ r }: { r: VerifyResult }) {
             </li>
           ))}
         </ul>
+        </>
       ) : (
-        <p className="muted">The office keeps the signed originals. Contact the office for a certified copy.</p>
+        <p className="muted small">The office keeps the signed originals. Ask the office for a certified copy.</p>
       )}
       <details className="vp-check">
-        <summary>Received a PDF copy? Check that it is the original file</summary>
-        <p className="muted small">Choose the PDF. It is checked on your device and is not uploaded. Any change to the file, even one character, makes it not match.</p>
+        <summary>
+          <FileSearch size={18} aria-hidden />
+          Were you sent a PDF copy? Check it against the original
+        </summary>
+        <p className="muted small">Pick the PDF. Your phone or computer checks it and doesn't upload it anywhere. If even one character in the file was changed, it won't match.</p>
         <input type="file" accept="application/pdf,.pdf" onChange={(e) => e.target.files?.[0] && void compare(e.target.files[0])} />
         {check &&
           (check.match ? (
@@ -252,7 +258,7 @@ function Documents({ r }: { r: VerifyResult }) {
             </div>
           ) : (
             <div className="notice bad" style={{ marginTop: 10 }}>
-              <b>{check.name}</b> does not match the files on file. It may be a different scan or an altered copy. Use the documents above, or contact the office.
+              <b>{check.name}</b> doesn't match the office's copy. It may be a different scan or an altered file. Use the documents on this page, or contact the office.
             </div>
           ))}
       </details>
@@ -295,15 +301,17 @@ function SignedPdf({ r }: { r: VerifyResult }) {
       <div className="vp-pdf-bar">
         <div>
           <b>Signed transmittal and certificate</b>
-          <div className="meta">{doc ? `As issued · PDF · ${formatBytes(doc.sizeBytes)}` : 'As issued'}</div>
+          <div className="meta">{doc ? `As issued · PDF, ${formatBytes(doc.sizeBytes)}` : 'As issued'}</div>
         </div>
         <div className="actions">
           {file && (
             <>
               <button className="btn small-btn" onClick={() => openBase64Pdf(file.base64, file.fileName, 'open')}>
+                <ExternalLink size={15} aria-hidden />
                 Open
               </button>
               <button className="btn small-btn" onClick={() => openBase64Pdf(file.base64, file.fileName, 'download')}>
+                <Download size={15} aria-hidden />
                 Download
               </button>
             </>
@@ -313,7 +321,7 @@ function SignedPdf({ r }: { r: VerifyResult }) {
       {state === 'loading' && <div className="vp-pdf-wait">Loading the signed documents…</div>}
       {state === 'failed' && (
         <div className="vp-pdf-wait">
-          {file ? 'The pages could not be shown here. Use Open or Download above.' : err || 'The documents could not be loaded. Try again, or contact the office.'}
+          {file ? "The pages can't be shown here. Use Open or Download above." : err || "The documents didn't load. Try again, or contact the office."}
         </div>
       )}
       <div className="vp-pages" ref={host} hidden={state === 'failed'} />
@@ -341,7 +349,7 @@ function Footer({ info }: { info: VerifyInfo | null }) {
           ))}
         </details>
       )}
-      <p>A verification service of {info?.officeName ?? 'DHSUD Region 10'}. This page is the only official way to verify by QR code; DHSUD never asks for payment to verify a certificate.</p>
+      <p>A verification service of {info?.officeName ?? 'DHSUD Region 10'}. This is the only official page for checking a certificate by QR code. DHSUD never charges for it.</p>
     </footer>
   );
 }
