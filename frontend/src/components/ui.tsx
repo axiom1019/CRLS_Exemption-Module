@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { CertStatus } from '@shared/constants';
-import { STATUS_LABELS } from '@shared/constants';
+import { APP_NAME, STATUS_LABELS } from '@shared/constants';
+import { X } from 'lucide-react';
+import seal from '../assets/seal.png';
 
 export function Modal(props: { title: string; subtitle?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; narrow?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -26,7 +28,7 @@ export function Modal(props: { title: string; subtitle?: string; onClose: () => 
             {props.subtitle && <p>{props.subtitle}</p>}
           </div>
           <button className="x" onClick={props.onClose} aria-label="Close">
-            ×
+            <X size={20} aria-hidden />
           </button>
         </div>
         <div className="modal-body">{props.children}</div>
@@ -92,4 +94,17 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
 
 export function Loading({ error }: { error?: string | null }) {
   return <div className="spinner">{error ? <span className="form-err">{error}</span> : 'Loading…'}</div>;
+}
+
+/** A single card in the middle of the page under the seal and the app name (sign-in, setup), as in the other DHSUD apps. */
+export function Centered({ children }: { children: ReactNode }) {
+  return (
+    <div className="centered">
+      <div className="centered-brand">
+        <img src={seal} alt="" />
+        <span>{APP_NAME}</span>
+      </div>
+      <div className="card centered-card">{children}</div>
+    </div>
+  );
 }

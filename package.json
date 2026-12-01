@@ -18,11 +18,13 @@
     "deploy:production": "npm run push:production && node scripts/deploy.mjs production staff && node scripts/deploy.mjs production verify"
   },
   "dependencies": {
+    "lucide-react": "1.77.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.5.438",
     "qrcode-generator": "2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-useanimations": "3.1.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

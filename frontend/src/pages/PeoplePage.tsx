@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { UserDto } from '@shared/api';
 import { ROLES, ROLE_LABELS, type Role } from '@shared/constants';
 import { api, errorText, fieldErrors } from '../api/client';
+import { Pencil, Plus } from 'lucide-react';
 import { Field, Loading, Modal, useLoad, useToast } from '../components/ui';
 
 type Draft = { userId?: string; email: string; fullName: string; position: string; roles: Role[]; isActive: boolean };
@@ -14,9 +15,10 @@ export function PeoplePage() {
       <div className="page-head">
         <div>
           <h1>People</h1>
-          <p>Only the people listed here can sign in. dhsud.gov.ph accounts go straight in; others get a code by email.</p>
+          <p>Only the people listed here can sign in. dhsud.gov.ph accounts go straight in. Anyone else gets a sign-in code by email.</p>
         </div>
         <button className="btn primary" onClick={() => setEdit({ email: '', fullName: '', position: '', roles: ['ENCODER'], isActive: true })}>
+          <Plus size={16} aria-hidden />
           Add person
         </button>
       </div>
@@ -46,6 +48,7 @@ export function PeoplePage() {
                   <td>{u.isActive ? 'Active' : <span className="muted">Inactive</span>}</td>
                   <td>
                     <button className="btn small-btn" onClick={() => setEdit({ ...u })}>
+                      <Pencil size={14} aria-hidden />
                       Edit
                     </button>
                   </td>

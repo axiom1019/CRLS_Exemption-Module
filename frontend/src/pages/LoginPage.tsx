@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { api, errorText, setToken } from '../api/client';
-import photo from '../assets/login-panel.webp';
-import seal from '../assets/seal.png';
-import { Field } from '../components/ui';
+import { Centered, Field } from '../components/ui';
 
 /**
  * Sign-in. govmail users who are signed in to Google never see this (they are recognised).
@@ -42,84 +40,71 @@ export function LoginPage(props: { googleEmail: string; denied: boolean; onSigne
   };
 
   return (
-    <div className="login">
-      <div className="login-photo" style={{ backgroundImage: `url(${photo})` }} role="img" aria-label="DHSUD Region 10 office entrance">
-        <div className="cap">Department of Human Settlements and Urban Development · Region 10</div>
-      </div>
-      <div className="login-main">
-        <div className="login-box">
-          <img className="seal" src={seal} alt="DHSUD seal" />
-          <div className="kicker">DHSUD Region 10</div>
-          <h1>Certificate Verification</h1>
-          <p className="lead">Record issued License to Sell, Exemption and No Objection certificates, print their QR codes, and upload the signed copies.</p>
+    <Centered>
+      <h1>Sign in</h1>
+      <p className="lead">Record License to Sell, Exemption and No Objection certificates, print their QR codes, and upload the signed copies.</p>
 
-          {props.denied && (
-            <div className="notice">
-              <b>{props.googleEmail}</b> is not registered for this system. Ask the administrator to register you, or sign in below with the email address that was registered.
-            </div>
-          )}
-          {err && (
-            <div className="form-err" role="alert">
-              {err}
-            </div>
-          )}
-
-          {step === 'email' ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void send();
-              }}
-            >
-              <Field label="Your registered email" hint="Staff with govmail: open this page while signed in to your dhsud.gov.ph Google account and you go straight in.">
-                <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-              </Field>
-              <button className="btn primary block" disabled={busy || !email}>
-                {busy ? 'Sending…' : 'Email me a sign-in code'}
-              </button>
-            </form>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void verify();
-              }}
-            >
-              <div className="notice info">If {email} is registered, a 6-digit code is on its way. It works for 10 minutes.</div>
-              <Field label="Sign-in code">
-                <input
-                  type="text"
-                  className="code-input"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                  required
-                  autoFocus
-                />
-              </Field>
-              <button className="btn primary block" disabled={busy || code.length !== 6}>
-                {busy ? 'Checking…' : 'Sign in'}
-              </button>
-              <div className="actions" style={{ marginTop: 10, justifyContent: 'space-between' }}>
-                <button type="button" className="btn" onClick={() => (setStep('email'), setCode(''))}>
-                  Use another email
-                </button>
-                <button type="button" className="btn" onClick={() => void send()} disabled={busy}>
-                  Send a new code
-                </button>
-              </div>
-            </form>
-          )}
-
-          <div className="login-foot">
-            Staff only. Checking a certificate? Scan its QR code; no sign-in is needed.
-            <br />
-            This version runs on Google Workspace for small-scale use.
-          </div>
+      {props.denied && (
+        <div className="notice">
+          <b>{props.googleEmail}</b> isn't registered for this system. Ask the administrator to add you, or sign in below with the email address they registered.
         </div>
-      </div>
-    </div>
+      )}
+      {err && (
+        <div className="form-err" role="alert">
+          {err}
+        </div>
+      )}
+
+      {step === 'email' ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void send();
+          }}
+        >
+          <Field label="Your registered email" hint="If you're signed in to your dhsud.gov.ph Google account, you go straight in. Anyone else gets a 6-digit code by email.">
+            <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </Field>
+          <button className="btn primary block" disabled={busy || !email}>
+            {busy ? 'Sending…' : 'Email me a sign-in code'}
+          </button>
+        </form>
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void verify();
+          }}
+        >
+          <div className="notice info">If {email} is registered, a 6-digit code is on its way. It works for 10 minutes.</div>
+          <Field label="Sign-in code">
+            <input
+              type="text"
+              className="code-input"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              required
+              autoFocus
+            />
+          </Field>
+          <button className="btn primary block" disabled={busy || code.length !== 6}>
+            {busy ? 'Checking…' : 'Sign in'}
+          </button>
+          <div className="actions" style={{ marginTop: 10, justifyContent: 'space-between' }}>
+            <button type="button" className="btn" onClick={() => (setStep('email'), setCode(''))}>
+              Use another email
+            </button>
+            <button type="button" className="btn" onClick={() => void send()} disabled={busy}>
+              Send a new code
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className="login-foot">For DHSUD staff. To check a certificate, scan its QR code. You don't need to sign in for that.</div>
+    </Centered>
   );
 }
