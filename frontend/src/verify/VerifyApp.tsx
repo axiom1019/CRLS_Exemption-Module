@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { VerifyInfo, VerifyResult } from '@shared/api';
 import { formatCode, normalizeCode } from '@shared/codes';
 import { STATUS_LABELS, type DocKind } from '@shared/constants';
@@ -6,6 +6,7 @@ import { formatLongDate, manilaDate } from '@shared/dates';
 import { errorText, pageParameters, verifyApi } from '../api/client';
 import seal from '../assets/seal.png';
 import { formatBytes, openBase64Pdf, sha256OfFile } from '../components/files';
+import { base64Bytes, renderPdf } from '../pdf/render';
 
 export function VerifyApp() {
   const [info, setInfo] = useState<VerifyInfo | null>(null);
@@ -146,6 +147,7 @@ function ResultView({ result: r, info, onAnother }: { result: VerifyResult; info
           <b>This certificate was revoked{r.revokedAt ? ` on ${formatLongDate(manilaDate(Date.parse(r.revokedAt)))}` : ''}.</b> {r.revokeReason}
         </div>
       )}
+      {r.documentsShown && r.documents?.some((d) => d.kind === 'COMBINED') && <SignedPdf r={r} />}
       <div className="card-pad">
         <p className="muted small">Issued by {info?.officeName ?? 'DHSUD Region 10'}. Compare these details with the paper you hold. They must match exactly.</p>
         <dl className="kv vp-kv">
@@ -214,7 +216,9 @@ function Documents({ r }: { r: VerifyResult }) {
     <div className="vp-docs">
       <h2>The issued certificate and its transmittal</h2>
       {err && <div className="form-err">{err}</div>}
-      {r.documentsShown ? (
+      {r.documentsShown && docs.some((d) => d.kind === 'COMBINED') ? (
+        <p className="muted small">The signed transmittal and certificate are shown above, as one PDF.</p>
+      ) : r.documentsShown ? (
         <ul className="doc-list">
           {docs.map((d) => (
             <li key={d.kind}>
@@ -251,6 +255,67 @@ function Documents({ r }: { r: VerifyResult }) {
             </div>
           ))}
       </details>
+    </div>
+  );
+}
+
+/** The signed transmittal and certificate, joined: drawn on the page so it shows on any phone. */
+function SignedPdf({ r }: { r: VerifyResult }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [file, setFile] = useState<{ base64: string; fileName: string } | null>(null);
+  const [state, setState] = useState<'loading' | 'shown' | 'failed'>('loading');
+  const [err, setErr] = useState('');
+  const doc = r.documents?.find((d) => d.kind === 'COMBINED');
+
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      try {
+        const f = await verifyApi('verify_document', { code: r.code, kind: 'COMBINED' });
+        if (!live) return;
+        setFile(f);
+        const el = host.current;
+        if (!el) return;
+        await renderPdf(base64Bytes(f.base64), el, Math.min(el.clientWidth || 600, 900));
+        if (live) setState('shown');
+      } catch (e) {
+        if (!live) return;
+        setErr(errorText(e));
+        setState('failed');
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [r.code]);
+
+  return (
+    <div className="vp-pdf">
+      <div className="vp-pdf-bar">
+        <div>
+          <b>Signed transmittal and certificate</b>
+          <div className="meta">{doc ? `As issued · PDF · ${formatBytes(doc.sizeBytes)}` : 'As issued'}</div>
+        </div>
+        <div className="actions">
+          {file && (
+            <>
+              <button className="btn small-btn" onClick={() => openBase64Pdf(file.base64, file.fileName, 'open')}>
+                Open
+              </button>
+              <button className="btn small-btn" onClick={() => openBase64Pdf(file.base64, file.fileName, 'download')}>
+                Download
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+      {state === 'loading' && <div className="vp-pdf-wait">Loading the signed documents…</div>}
+      {state === 'failed' && (
+        <div className="vp-pdf-wait">
+          {file ? 'The pages could not be shown here. Use Open or Download above.' : err || 'The documents could not be loaded. Try again, or contact the office.'}
+        </div>
+      )}
+      <div className="vp-pages" ref={host} hidden={state === 'failed'} />
     </div>
   );
 }

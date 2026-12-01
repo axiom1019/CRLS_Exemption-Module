@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CertificateDto } from '@shared/api';
 import { formatCode } from '@shared/codes';
-import { CERT_TYPE_LABELS, DOC_KINDS, DOC_LABELS, MAX_PDF_BYTES, type DocKind } from '@shared/constants';
+import { CERT_TYPE_LABELS, DOC_LABELS, MAX_PDF_BYTES, SCAN_KINDS, type DocKind } from '@shared/constants';
 import { formatLongDate, manilaDateTime } from '@shared/dates';
 import type { CertificateForm } from '@shared/schemas';
 import { api, errorText, fieldErrors, newKey } from '../api/client';
 import { useSession } from '../session';
 import { CertForm, emptyForm } from './CertForm';
 import { TransmittalModal } from './TransmittalModal';
+import { joinPdfs } from '../pdf/join';
 import { formatBytes, openBase64Pdf, readFileBase64 } from './files';
 import { downloadDataUrl, qrLabelPng, qrPng, qrSvg } from './qr';
 import { Field, Loading, Modal, StatusPill, useToast } from './ui';
@@ -26,6 +27,30 @@ const toForm = (c: CertificateDto): CertificateForm => ({
   coverage: c.coverage,
   remarks: c.remarks,
 });
+
+/**
+ * Joins the two signed scans into the one PDF a QR scan shows (transmittal first), when both are in
+ * and the joined PDF is missing. Returns the record as it is afterwards.
+ */
+async function ensureCombined(c: CertificateDto, reason?: string): Promise<CertificateDto> {
+  const has = (k: DocKind) => c.documents.some((d) => d.kind === k);
+  if (has('COMBINED') || !SCAN_KINDS.every(has)) return c;
+  const parts = [];
+  for (const kind of SCAN_KINDS) parts.push((await api('api_downloadDocument', { certId: c.certId, kind })).base64);
+  let base64: string;
+  try {
+    base64 = await joinPdfs(parts);
+  } catch {
+    throw new Error('The scans could not be joined into one PDF. Scan them again as plain PDFs (not password-protected) and upload them again.');
+  }
+  return api('api_uploadDocument', {
+    certId: c.certId,
+    kind: 'COMBINED',
+    fileName: `${c.certType}-${c.certNumber.replace(/[^\w.-]/g, '_')}-signed.pdf`,
+    base64,
+    ...(reason ? { reason } : {}),
+  });
+}
 
 const ACTION_LABELS: Record<string, string> = {
   CREATE: 'Recorded',
@@ -212,7 +237,7 @@ export function RecordModal(props: { certId: string | null; onClose: () => void;
             </Field>
           )}
           <ul className="doc-list">
-            {DOC_KINDS.map((k) => {
+            {SCAN_KINDS.map((k) => {
               const d = docOf(k);
               const canUpload = draft || (admin && reason.trim().length > 0);
               return (
@@ -254,14 +279,18 @@ export function RecordModal(props: { certId: string | null; onClose: () => void;
                             }
                             void run(
                               `up-${k}`,
-                              async () =>
-                                api('api_uploadDocument', {
+                              async () => {
+                                const up = await api('api_uploadDocument', {
                                   certId: cert.certId,
                                   kind: k,
                                   fileName: file.name,
                                   base64: await readFileBase64(file),
                                   ...(needsReason ? { reason } : {}),
-                                }),
+                                });
+                                setCert(up);
+                                // With both scans in, join them at once so staff can check the PDF a scan shows.
+                                return ensureCombined(up, needsReason ? reason : undefined);
+                              },
                               `${DOC_LABELS[k]} uploaded.`,
                             );
                           }}
@@ -272,6 +301,7 @@ export function RecordModal(props: { certId: string | null; onClose: () => void;
                 </li>
               );
             })}
+            <CombinedRow cert={cert} busy={busy} run={run} />
           </ul>
           <Actions cert={cert} admin={admin} busy={busy} run={run} onDeleted={props.onClose} />
         </div>
@@ -308,6 +338,46 @@ function HistoryDetail({ action, detail }: { action: string; detail: string }) {
   return <span className="muted"> ({bits.join('; ')})</span>;
 }
 
+/** The joined PDF: what a QR scan shows. Made by the app from the two scans. */
+function CombinedRow(props: { cert: CertificateDto; busy: string; run: (label: string, fn: () => Promise<CertificateDto | void>, done?: string) => Promise<boolean> }) {
+  const { cert, busy, run } = props;
+  const d = cert.documents.find((x) => x.kind === 'COMBINED');
+  const both = SCAN_KINDS.every((k) => cert.documents.some((x) => x.kind === k));
+  return (
+    <li className="combined">
+      <div>
+        <b>One PDF shown when the QR is scanned</b>
+        <div className="meta">
+          {d ? `Transmittal, then certificate · ${formatBytes(d.sizeBytes)}` : both ? 'Not joined yet' : 'The app joins the two scans here, transmittal first, once both are uploaded'}
+        </div>
+      </div>
+      <div className="actions">
+        {d ? (
+          <button
+            className="btn small-btn"
+            disabled={!!busy}
+            onClick={() =>
+              void run('view-COMBINED', async () => {
+                const f = await api('api_downloadDocument', { certId: cert.certId, kind: 'COMBINED' });
+                openBase64Pdf(f.base64, f.fileName);
+              })
+            }
+          >
+            View
+          </button>
+        ) : (
+          both &&
+          cert.status === 'DRAFT' && (
+            <button className="btn small-btn" disabled={!!busy} onClick={() => void run('join', () => ensureCombined(cert), 'Joined into one PDF.')}>
+              {busy === 'join' ? 'Joining…' : 'Join now'}
+            </button>
+          )
+        )}
+      </div>
+    </li>
+  );
+}
+
 function StatusBanner({ cert }: { cert: CertificateDto }) {
   if (cert.status === 'VALID') {
     return (
@@ -323,7 +393,7 @@ function StatusBanner({ cert }: { cert: CertificateDto }) {
       </div>
     );
   }
-  const missing = DOC_KINDS.filter((k) => !cert.documents.some((d) => d.kind === k));
+  const missing = SCAN_KINDS.filter((k) => !cert.documents.some((d) => d.kind === k));
   return (
     <div className="notice">
       <StatusPill status="DRAFT" />{' '}
@@ -393,11 +463,11 @@ function Actions(props: { cert: CertificateDto; admin: boolean; busy: string; ru
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [revoking, setRevoking] = useState(false);
   const [why, setWhy] = useState('');
-  const ready = DOC_KINDS.every((k) => cert.documents.some((d) => d.kind === k));
+  const ready = SCAN_KINDS.every((k) => cert.documents.some((d) => d.kind === k));
   if (cert.status === 'DRAFT') {
     return (
       <div className="action-box">
-        <button className="btn primary block" disabled={!ready || !!busy} onClick={() => void run('release', () => api('api_release', { certId: cert.certId }), 'Released. A scan now shows the certificate as valid.')}>
+        <button className="btn primary block" disabled={!ready || !!busy} onClick={() => void run('release', async () => (await ensureCombined(cert), api('api_release', { certId: cert.certId })), 'Released. A scan now shows the certificate as valid.')}>
           {busy === 'release' ? 'Releasing…' : 'Release: show as valid when scanned'}
         </button>
         {!ready && <div className="hint">Upload both signed scans to release.</div>}

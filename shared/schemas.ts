@@ -46,7 +46,7 @@ export const uploadInput = z.object({
   certId: id,
   kind: z.enum(DOC_KINDS),
   fileName: required(200, 'File name is missing'),
-  base64: z.string().min(8).max(15_000_000),
+  base64: z.string().min(8).max(30_000_000),
   reason: text(300).optional(),
 });
 export const documentRef = z.object({ certId: id, kind: z.enum(DOC_KINDS) });

@@ -68,7 +68,7 @@ describe('certificate workflow', () => {
   it('needs both scans before release, then shows the record publicly', () => {
     const { deps, created } = setup();
     const id = created.certId;
-    expect(err(endpoints.api_release(deps, { certId: id }))?.message).toMatch(/signed certificate and the signed transmittal/);
+    expect(err(endpoints.api_release(deps, { certId: id }))?.message).toMatch(/signed transmittal and the signed certificate/);
     expect(err(endpoints.api_uploadDocument(deps, { certId: id, kind: 'CERTIFICATE', fileName: 'x.jpg', base64: btoa('not a pdf') }))?.message).toMatch(/PDF/);
     ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'CERTIFICATE', fileName: 'cert.pdf', base64: samplePdf('cert') }));
 
@@ -79,6 +79,14 @@ describe('certificate workflow', () => {
 
     const withT = ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'TRANSMITTAL', fileName: 'tr.pdf', base64: samplePdf('tr') }));
     expect(withT.documents.map((d) => d.kind).sort()).toEqual(['CERTIFICATE', 'TRANSMITTAL']);
+    expect(err(endpoints.api_release(deps, { certId: id }))?.message).toMatch(/joined/);
+    ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'COMBINED', fileName: 'combined.pdf', base64: samplePdf('both') }));
+    // A new scan makes the joined PDF out of date: it is dropped (and trashed, as this is a draft).
+    const stored = deps.stored.size;
+    const again = ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'TRANSMITTAL', fileName: 'tr2.pdf', base64: samplePdf('tr2') }));
+    expect(again.documents.map((d) => d.kind).sort()).toEqual(['CERTIFICATE', 'TRANSMITTAL']);
+    expect(deps.stored.size).toBe(stored - 1);
+    ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'COMBINED', fileName: 'combined.pdf', base64: samplePdf('both') }));
     const released = ok(endpoints.api_release(deps, { certId: id }));
     expect(released.status).toBe('VALID');
 
@@ -90,6 +98,7 @@ describe('certificate workflow', () => {
     expect(JSON.stringify(pub)).not.toContain('file-');
     const doc = ok(verifyEndpoints.verify_document(deps, { code: created.code, kind: 'CERTIFICATE' }));
     expect(doc.base64).toBe(samplePdf('cert'));
+    expect(ok(verifyEndpoints.verify_document(deps, { code: created.code, kind: 'COMBINED' })).base64).toBe(samplePdf('both'));
     expect(pub.documents?.find((d) => d.kind === 'CERTIFICATE')?.sha256).toBe(createHash('sha256').update(Buffer.from(samplePdf('cert'), 'base64')).digest('hex'));
   });
 
@@ -98,6 +107,7 @@ describe('certificate workflow', () => {
     const id = created.certId;
     ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'CERTIFICATE', fileName: 'c.pdf', base64: samplePdf('c') }));
     ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'TRANSMITTAL', fileName: 't.pdf', base64: samplePdf('t') }));
+    ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'COMBINED', fileName: 'combined.pdf', base64: samplePdf('both') }));
     const rel = ok(endpoints.api_release(deps, { certId: id }));
     expect(err(endpoints.api_updateCertificate(deps, { certId: id, version: rel.version, form: { ...form, coverage: '130 lots' } }))?.code).toBe('FORBIDDEN');
     expect(err(endpoints.api_uploadDocument(deps, { certId: id, kind: 'CERTIFICATE', fileName: 'c2.pdf', base64: samplePdf('c2') }))?.code).toBe('FORBIDDEN');
@@ -117,6 +127,7 @@ describe('certificate workflow', () => {
     const id = created.certId;
     ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'CERTIFICATE', fileName: 'c.pdf', base64: samplePdf('c') }));
     ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'TRANSMITTAL', fileName: 't.pdf', base64: samplePdf('t') }));
+    ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'COMBINED', fileName: 'combined.pdf', base64: samplePdf('both') }));
     ok(endpoints.api_release(deps, { certId: id }));
     deps.setActiveEmail(PEOPLE.owner);
     ok(endpoints.api_revoke(deps, { certId: id, reason: 'Superseded by LS-R10-2026-0150' }));
@@ -139,6 +150,7 @@ describe('certificate workflow', () => {
     const id = created.certId;
     ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'CERTIFICATE', fileName: 'c.pdf', base64: samplePdf('c') }));
     ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'TRANSMITTAL', fileName: 't.pdf', base64: samplePdf('t') }));
+    ok(endpoints.api_uploadDocument(deps, { certId: id, kind: 'COMBINED', fileName: 'combined.pdf', base64: samplePdf('both') }));
     ok(endpoints.api_release(deps, { certId: id }));
     deps.setActiveEmail(PEOPLE.owner);
     ok(endpoints.api_saveSettings(deps, { officeName: 'DHSUD Region 10', contact: '', verifyBaseUrl: 'https://dhsudr10.axiomaip.com/v/', showDocumentsPublicly: false }));

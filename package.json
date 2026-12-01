@@ -18,6 +18,8 @@
     "deploy:production": "npm run push:production && node scripts/deploy.mjs production staff && node scripts/deploy.mjs production verify"
   },
   "dependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
     "qrcode-generator": "2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
